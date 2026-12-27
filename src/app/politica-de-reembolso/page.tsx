@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { LegalPage, H2, P, Ul } from "@/components/legal-page";
 
-export const metadata: Metadata = {
-  title: "Política de Reembolso — Destraflow Tech",
-  description: "Política de Reembolso da plataforma Destraflow.",
-  alternates: { canonical: "/politica-de-reembolso" },
-};
+export const metadata = pageMetadata(
+  "/politica-de-reembolso",
+  "Política de Reembolso — Destraflow Tech",
+  "Política de Reembolso da plataforma Destraflow.",
+);
 
 export default function PoliticaDeReembolsoPage() {
   return (

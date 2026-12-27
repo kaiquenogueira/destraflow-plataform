@@ -53,6 +53,18 @@ main {
   overflow-x: clip;
 }
 
+main:focus {
+  outline: none;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 section[id] {
   scroll-margin-top: 88px;
 }
@@ -160,7 +172,7 @@ section[id] {
 
 .landing-hero {
   background:
-    radial-gradient(ellipse at 76% 44%, var(--primary-subtle) 0%, transparent 54%),
+    radial-gradient(ellipse at 78% 45%, var(--primary-subtle) 0%, transparent 53%),
     var(--background);
 }
 
@@ -178,4 +190,14 @@ section[id] {
   letter-spacing: -0.055em;
   line-height: 1.06;
   text-wrap: balance;
+}
+
+.landing-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(var(--border-strong) 0.8px, transparent 1px) 0 0 / 18px 18px;
+  opacity: 0.3;
+  mask-image: radial-gradient(ellipse 42% 70% at 80% 55%, var(--background), transparent);
 }

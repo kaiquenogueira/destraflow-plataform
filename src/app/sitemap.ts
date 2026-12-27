@@ -1,14 +1,10 @@
 import type { MetadataRoute } from "next";
 import { platformBrand } from "@destraflow/brand";
+import { guides } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = platformBrand.siteUrl;
-
   return [
-    { url: baseUrl, lastModified: new Date(), changeFrequency: "weekly", priority: 1 },
-    { url: `${baseUrl}/politica-de-privacidade`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
-    { url: `${baseUrl}/termos-de-uso`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
-    { url: `${baseUrl}/exclusao-de-dados`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
-    { url: `${baseUrl}/politica-de-reembolso`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
-  ];
+    "/", ...guides.map((guide) => guide.path), "/politica-de-privacidade", "/termos-de-uso",
+    "/exclusao-de-dados", "/politica-de-reembolso",
+  ].map((path) => ({ url: new URL(path, platformBrand.siteUrl).href }));
 }

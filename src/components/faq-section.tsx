@@ -1,5 +1,9 @@
 const faqs = [
   {
+    question: "O que é a Destraflow e para quem é o CRM?",
+    answer: "A Destraflow Tech é um CRM com IA para agências de viagens que vendem Orlando. A IA faz o atendimento inicial no WhatsApp e organiza os pedidos em uma fila de cotações. A equipe da agência define os preços, envia a proposta e conduz a negociação.",
+  },
+  {
     question: "O que a IA entrega para o consultor cotar?",
     answer: "A IA confirma o pedido e organiza datas, viajantes, produtos e itens dispensados em um briefing. Seu consultor usa esse resumo para consultar fornecedores, definir valores e enviar a proposta.",
   },
@@ -21,7 +25,7 @@ const faqs = [
   },
   {
     question: "Como confirmo a demonstração?",
-    answer: "Escolha um horário no formulário e envie a mensagem preparada no WhatsApp. Nossa equipe confirma o horário e envia o link da videochamada. A demonstração dura 45 minutos e é gratuita.",
+    answer: "Peça a demonstração pelo WhatsApp. Se preferir sugerir um horário, preencha o formulário e envie a mensagem preparada. Nossa equipe confirma o horário e envia o link da videochamada. A demonstração dura 45 minutos e é gratuita.",
   },
 ];
 

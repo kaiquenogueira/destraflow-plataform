@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback, useId } from "react";
+import { track, useOriginLabel } from "@/components/acquisition";
+import { whatsapp } from "@/lib/site";
+import React, { useState, useEffect, useMemo, useCallback, useId, useRef } from "react";
 import { Check, Calendar as CalendarIcon, Clock, ArrowRight, ArrowLeft, ShieldCheck, Download, ExternalLink, X } from "lucide-react";
 
 interface LeadData {
   perfil: string;
-  trafego: string;
-  trafego_interesse: string;
-  interesse: string;
   data: string; // YYYY-MM-DD
   horario: string; // HH:MM
   nome: string;
@@ -24,13 +23,10 @@ interface AgendaModalPayload {
   d?: string;
   h?: string;
   p?: string;
-  t?: string;
-  ti?: string;
-  i?: string;
 }
 
 const CONFIG = {
-  whatsapp: "5511968260206",
+  whatsapp,
   timezone: "America/Sao_Paulo",
   hourStart: 14,
   hourEnd: 20,
@@ -42,7 +38,6 @@ const CONFIG = {
   eventTitle: "Destraflow Tech · Demonstração do CRM",
   eventLocation: "Videochamada (link enviado por WhatsApp)",
   organizerEmail: "contato@destraflow.com.br",
-  bookingEndpoint: "",
   leadWebhook: "",
 };
 
@@ -121,17 +116,15 @@ function icsEsc(v: string) {
 }
 
 export function BookingFunnel() {
+  const origin = useOriginLabel();
   const [lead, setLead] = useState<LeadData>({
     perfil: "",
-    trafego: "",
-    trafego_interesse: "",
-    interesse: "",
     data: "",
     horario: "",
     nome: "",
     email: "",
     whatsapp: "",
-    consent: true,
+    consent: false,
   });
 
   const [nowMs, setNowMs] = useState<number>(0);
@@ -153,16 +146,27 @@ export function BookingFunnel() {
     setTimeout(() => setToastMsg(null), 3800);
   };
 
-  // Determine dynamic funnel path based on traffic question branch
-  const path = useMemo(() => {
-    if (lead.trafego === "Não tenho hoje") {
-      return ["perfil", "trafego", "trafego_interesse", "interesse", "agenda", "dados"];
-    }
-    return ["perfil", "trafego", "interesse", "agenda", "dados"];
-  }, [lead.trafego]);
-
+  const path = ["perfil", "agenda", "dados"];
   const currentStepId = isSuccess ? "sucesso" : path[stepIndex] || "perfil";
   const progressPercent = isSuccess ? 100 : Math.round(((stepIndex + 1) / path.length) * 100);
+
+  const stepContainer = useRef<HTMLDivElement>(null);
+  const previousStep = useRef(currentStepId);
+  useEffect(() => {
+    if (previousStep.current === currentStepId) return;
+    previousStep.current = currentStepId;
+    const panel = stepContainer.current;
+    if (!panel) return;
+    panel.querySelector("h3")?.focus({ preventScroll: true });
+    if (window.matchMedia("(max-width: 63.99rem)").matches) {
+      panel.scrollIntoView({ block: "start" });
+    }
+  }, [currentStepId]);
+
+  useEffect(() => {
+    if (!icsDownloadUrl) return;
+    return () => URL.revokeObjectURL(icsDownloadUrl);
+  }, [icsDownloadUrl]);
 
   // Initialize client-side timestamp and check for ?agenda=... param
   useEffect(() => {
@@ -174,7 +178,13 @@ export function BookingFunnel() {
         const rawAgenda = params.get("agenda");
         if (rawAgenda) {
           const decoded = JSON.parse(unb64url(rawAgenda)) as AgendaModalPayload;
-          if (decoded && decoded.d && decoded.h) {
+          if (
+            typeof decoded?.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(decoded.d) &&
+            typeof decoded.h === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(decoded.h) &&
+            [decoded.n, decoded.e, decoded.w, decoded.p].every((value) =>
+              value === undefined || (typeof value === "string" && !/[\r\n]/.test(value))
+            )
+          ) {
             setModalAgendaData(decoded);
           }
         }
@@ -280,16 +290,13 @@ export function BookingFunnel() {
 
   const eventDescription = useMemo(() => {
     return [
-      "Vídeo conferência Destraflow Tech.",
+      "Demonstração do CRM Destraflow Tech.",
       "",
       `Nome: ${lead.nome}`,
       `E-mail: ${lead.email}`,
       `WhatsApp: ${lead.whatsapp}`,
       "",
-      `Agência especializada em Orlando: ${lead.perfil}`,
-      `Gestão de tráfego pago: ${lead.trafego}`,
-      lead.trafego_interesse ? `Gostaria de ter tráfego pago: ${lead.trafego_interesse}` : "",
-      `Interesse em CRM + IA: ${lead.interesse}`,
+      `Perfil da agência: ${lead.perfil}`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -345,7 +352,7 @@ export function BookingFunnel() {
       `DTEND:${utc(end)}`,
       `SUMMARY:${icsEsc(`${CONFIG.eventTitle} · ${rawNome || "Reunião"}`)}`,
       `LOCATION:${icsEsc(CONFIG.eventLocation)}`,
-      `DESCRIPTION:${icsEsc(eventDescription)}`,
+      `DESCRIPTION:${icsEsc("data" in dataToUse ? eventDescription : CONFIG.eventTitle)}`,
     ];
 
     if (CONFIG.organizerEmail) {
@@ -361,34 +368,23 @@ export function BookingFunnel() {
 
   const addToCalendarLink = useCallback(() => {
     if (typeof window === "undefined" || window.location.protocol === "file:") return "";
-    const dados: AgendaModalPayload = {
-      n: lead.nome,
-      e: lead.email,
-      w: lead.whatsapp,
-      d: lead.data,
-      h: lead.horario,
-      p: lead.perfil,
-      t: lead.trafego,
-      ti: lead.trafego_interesse,
-      i: lead.interesse,
-    };
+    // O link de calendário pode circular fora da conversa. Inclua apenas o horário.
+    const dados = { d: lead.data, h: lead.horario };
     return `${window.location.origin}${window.location.pathname}?agenda=${b64url(JSON.stringify(dados))}`;
-  }, [lead]);
+  }, [lead.data, lead.horario]);
 
   const whatsappUrl = useMemo(() => {
     if (!eventDetails) return "#";
     const oneTouchLink = addToCalendarLink();
     const text = [
       "Olá, Destraflow! Gostaria de agendar uma demonstração do CRM.",
+      origin && "Vim pelo " + origin + ".",
       "",
       `Nome: ${lead.nome}`,
       `E-mail: ${lead.email}`,
       `WhatsApp: ${lead.whatsapp}`,
       "",
-      `Agência especializada em Orlando: ${lead.perfil}`,
-      `Gestão de tráfego pago: ${lead.trafego}`,
-      lead.trafego_interesse ? `Gostaria de ter tráfego pago: ${lead.trafego_interesse}` : "",
-      `Interesse em CRM + IA: ${lead.interesse}`,
+      `Perfil da agência: ${lead.perfil}`,
       "",
       `Dia e horário escolhidos: ${eventDetails.humanDateStr} às ${lead.horario} (horário de Brasília)`,
       "",
@@ -399,21 +395,12 @@ export function BookingFunnel() {
       .join("\n");
 
     return `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
-  }, [lead, eventDetails, addToCalendarLink]);
+  }, [lead, eventDetails, addToCalendarLink, origin]);
 
-  // Handlers
-  const handleSelectOption = (key: keyof LeadData, value: string) => {
-    setLead((prev) => {
-      const updated = { ...prev, [key]: value };
-      if (key === "trafego" && value !== "Não tenho hoje") {
-        updated.trafego_interesse = "";
-      }
-      return updated;
-    });
-
-    setTimeout(() => {
-      setStepIndex((curr) => Math.min(curr + 1, path.length - 1));
-    }, 180);
+  const selectProfile = (perfil: string) => {
+    if (!lead.perfil) track("booking_start", "agenda");
+    setLead((prev) => ({ ...prev, perfil }));
+    setStepIndex(1);
   };
 
   const handleNext = () => {
@@ -430,7 +417,8 @@ export function BookingFunnel() {
   };
 
   const handlePhoneChange = (val: string) => {
-    const d = digits(val).slice(0, 11);
+    const number = digits(val);
+    const d = (number.length > 11 && number.startsWith("55") ? number.slice(2) : number).slice(0, 11);
     const formatted =
       d.length > 10
         ? d.replace(/(\d{2})(\d{5})(\d{0,4})/, "($1) $2-$3")
@@ -470,21 +458,19 @@ export function BookingFunnel() {
       return;
     }
 
+    const now = Date.now();
+    if (!eventDetails || eventDetails.start.getTime() - now < CONFIG.minHoursAhead * 3600e3) {
+      setNowMs(now);
+      setLead((prev) => ({ ...prev, data: "", horario: "" }));
+      setStepIndex(1);
+      showToast("Esse horário passou. Escolha um novo horário para a demonstração.");
+      return;
+    }
     setIsSubmitting(true);
 
     try {
-      const now = new Date().toISOString();
-      const updatedLead = { ...lead, criadoEm: now };
+      const updatedLead = { ...lead, criadoEm: new Date(now).toISOString() };
       setLead(updatedLead);
-
-      // Save locally
-      try {
-        const stored = JSON.parse(localStorage.getItem("destraflow_leads") || "[]");
-        stored.push(updatedLead);
-        localStorage.setItem("destraflow_leads", JSON.stringify(stored));
-      } catch {
-        // ignore storage errors
-      }
 
       // Webhook integration (if configured)
       if (CONFIG.leadWebhook) {
@@ -501,10 +487,8 @@ export function BookingFunnel() {
 
       setIsSuccess(true);
 
-      // Trigger auto open WhatsApp after slight delay
-      setTimeout(() => {
-        window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-      }, 700);
+      track("whatsapp_click", "agenda");
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
     } catch {
       showToast("Ocorreu um erro ao registrar seu agendamento. Tente novamente.");
     } finally {
@@ -517,7 +501,7 @@ export function BookingFunnel() {
 
       {/* Toast Notification (above mobile sticky bar) */}
       {toastMsg && (
-        <div className="fixed bottom-20 sm:bottom-10 left-1/2 z-50 -translate-x-1/2 max-w-[92vw] text-center rounded-card border border-signature bg-surface px-4 py-3 text-xs sm:text-sm font-medium text-foreground shadow-[var(--shadow-md)] transition-all">
+        <div role="alert" className="fixed bottom-20 sm:bottom-10 left-1/2 z-50 -translate-x-1/2 max-w-[92vw] text-center rounded-card border border-signature bg-surface px-4 py-3 text-xs sm:text-sm font-medium text-foreground shadow-[var(--shadow-md)] transition-all">
           {toastMsg}
         </div>
       )}
@@ -544,26 +528,18 @@ export function BookingFunnel() {
               <br />
               {modalAgendaData.w && <span>WhatsApp: {modalAgendaData.w}<br /></span>}
               {modalAgendaData.e && <span>E-mail: {modalAgendaData.e}<br /></span>}
-              Especialista em Orlando: {modalAgendaData.p}
+              {modalAgendaData.p && <span>Perfil da agência: {modalAgendaData.p}</span>}
             </div>
             <button
               onClick={() => {
-                const url = generateIcsUrl({
-                  n: modalAgendaData.n,
-                  e: modalAgendaData.e,
-                  w: modalAgendaData.w,
-                  d: modalAgendaData.d,
-                  h: modalAgendaData.h,
-                  p: modalAgendaData.p,
-                  t: modalAgendaData.t,
-                  i: modalAgendaData.i,
-                });
+                const url = generateIcsUrl(modalAgendaData);
                 const a = document.createElement("a");
                 a.href = url;
                 a.download = `reuniao-destraflow-${modalAgendaData.d}.ics`;
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
                 showToast("Convite baixado para sua agenda.");
                 setModalAgendaData(null);
               }}
@@ -607,11 +583,11 @@ export function BookingFunnel() {
         </div>
 
         {/* Right column: Interactive Funnel Card */}
-        <div className="min-w-0 rounded-card border border-border bg-background p-3.5 sm:p-7">
+        <div ref={stepContainer} className="min-w-0 scroll-mt-24 rounded-card border border-border bg-background p-3.5 sm:p-7">
           {/* Progress bar */}
           <div className="mb-5 sm:mb-6 space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-faint">
-              <span>{isSuccess ? "Resumo pronto" : `Etapa ${stepIndex + 1} de ${path.length}`}</span>
+              <span aria-live="polite">{isSuccess ? "Resumo pronto" : `Etapa ${stepIndex + 1} de ${path.length}`}</span>
               <span className="text-gold">{progressPercent}%</span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-primary-subtle">
@@ -626,24 +602,25 @@ export function BookingFunnel() {
           {currentStepId === "perfil" && (
             <div className="space-y-4 sm:space-y-5">
               <div>
-                <h3 className="text-lg font-bold text-foreground sm:text-2xl">
-                  Você possui uma agência de viagens especializada em Orlando?
+                <h3 tabIndex={-1} className="text-lg font-bold text-foreground focus:outline-none sm:text-2xl">
+                  Sua agência vende viagens para Orlando?
                 </h3>
                 <p className="mt-1 text-xs text-muted sm:text-sm">
-                  Queremos entender se o perfil da sua operação combina com a nossa especialidade.
+                  Vamos adaptar a demonstração à sua agência.
                 </p>
               </div>
               <div className="grid gap-2 sm:gap-2.5">
                 {[
                   { value: "Sim, especializada em Orlando", label: "Sim, somos especializados em Orlando" },
                   { value: "Vende Orlando, sem ser o foco", label: "Vendemos Orlando, mas não é o foco único" },
+                  { value: "Outros destinos", label: "Hoje vendemos outros destinos" },
                   { value: "Começando agora", label: "Estou começando agora a agência" },
                   { value: "Não tenho agência", label: "Ainda não tenho agência montada" },
                 ].map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => handleSelectOption("perfil", opt.value)}
+                    onClick={() => selectProfile(opt.value)}
                     className={`flex min-h-[48px] w-full items-center justify-between rounded-control border p-3.5 sm:p-4 text-left text-xs sm:text-sm font-semibold transition-all ${
                       lead.perfil === opt.value
                         ? "border-gold bg-signature/15 text-foreground"
@@ -658,143 +635,11 @@ export function BookingFunnel() {
             </div>
           )}
 
-          {/* STEP 2: Tráfego pago */}
-          {currentStepId === "trafego" && (
-            <div className="space-y-4 sm:space-y-5">
-              <div>
-                <h3 className="text-lg font-bold text-foreground sm:text-2xl">
-                  Você tem gestão de tráfego pago na sua agência?
-                </h3>
-                <p className="mt-1 text-xs text-muted sm:text-sm">
-                  Isso ajuda a entender o volume de leads que chega hoje no seu WhatsApp.
-                </p>
-              </div>
-              <div className="grid gap-2 sm:gap-2.5">
-                {[
-                  { value: "Sim, com agência ou especialista", label: "Sim, com agência ou gestor parceiro" },
-                  { value: "Sim, faço por conta própria", label: "Sim, faço os anúncios por conta própria" },
-                  { value: "Não tenho hoje", label: "Não tenho tráfego pago rodando hoje" },
-                ].map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => handleSelectOption("trafego", opt.value)}
-                    className={`flex min-h-[48px] w-full items-center justify-between rounded-control border p-3.5 sm:p-4 text-left text-xs sm:text-sm font-semibold transition-all ${
-                      lead.trafego === opt.value
-                        ? "border-gold bg-signature/15 text-foreground"
-                        : "border-border bg-surface-raised text-foreground hover:border-signature/50 hover:bg-primary-subtle"
-                    }`}
-                  >
-                    <span>{opt.label}</span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-gold ml-2" />
-                  </button>
-                ))}
-              </div>
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={handlePrev}
-                  className="inline-flex min-h-11 items-center gap-2 px-3 py-2 text-xs font-semibold text-faint transition-colors hover:text-foreground"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" /> Voltar
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 2b: Interesse em tráfego (Condicional) */}
-          {currentStepId === "trafego_interesse" && (
-            <div className="space-y-4 sm:space-y-5">
-              <div>
-                <h3 className="text-lg font-bold text-foreground sm:text-2xl">
-                  Você gostaria de ter gestão de tráfego pago?
-                </h3>
-                <p className="mt-1 text-xs text-muted sm:text-sm">
-                  Tráfego só compensa quando o atendimento dá conta do volume — é aí que o CRM e a IA entram.
-                </p>
-              </div>
-              <div className="grid gap-2 sm:gap-2.5">
-                {[
-                  { value: "Sim, tenho interesse", label: "Sim, tenho interesse em acelerar anúncios" },
-                  { value: "Talvez, quero entender melhor", label: "Talvez, quero entender como funciona" },
-                  { value: "Agora não é prioridade", label: "Agora não é prioridade para mim" },
-                ].map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => handleSelectOption("trafego_interesse", opt.value)}
-                    className={`flex min-h-[48px] w-full items-center justify-between rounded-control border p-3.5 sm:p-4 text-left text-xs sm:text-sm font-semibold transition-all ${
-                      lead.trafego_interesse === opt.value
-                        ? "border-gold bg-signature/15 text-foreground"
-                        : "border-border bg-surface-raised text-foreground hover:border-signature/50 hover:bg-primary-subtle"
-                    }`}
-                  >
-                    <span>{opt.label}</span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-gold ml-2" />
-                  </button>
-                ))}
-              </div>
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={handlePrev}
-                  className="inline-flex min-h-11 items-center gap-2 px-3 py-2 text-xs font-semibold text-faint transition-colors hover:text-foreground"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" /> Voltar
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3: Interesse na Solução */}
-          {currentStepId === "interesse" && (
-            <div className="space-y-4 sm:space-y-5">
-              <div>
-                <h3 className="text-lg font-bold text-foreground sm:text-2xl">
-                  A Destraflow apoia a implantação de CRM especialista em Orlando com IA integrada. Qual seu interesse?
-                </h3>
-                <p className="mt-1 text-xs text-muted sm:text-sm">
-                  É essa tecnologia e operação que vamos apresentar na demonstração ao vivo.
-                </p>
-              </div>
-              <div className="grid gap-2 sm:gap-2.5">
-                {[
-                  { value: "Sim, quero implantar na agência", label: "Sim, quero implantar na minha agência" },
-                  { value: "Quero entender melhor antes", label: "Quero entender melhor como funciona antes" },
-                  { value: "Agora não é prioridade", label: "Apenas pesquisando, não é prioridade agora" },
-                ].map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => handleSelectOption("interesse", opt.value)}
-                    className={`flex min-h-[48px] w-full items-center justify-between rounded-control border p-3.5 sm:p-4 text-left text-xs sm:text-sm font-semibold transition-all ${
-                      lead.interesse === opt.value
-                        ? "border-gold bg-signature/15 text-foreground"
-                        : "border-border bg-surface-raised text-foreground hover:border-signature/50 hover:bg-primary-subtle"
-                    }`}
-                  >
-                    <span>{opt.label}</span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-gold ml-2" />
-                  </button>
-                ))}
-              </div>
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={handlePrev}
-                  className="inline-flex min-h-11 items-center gap-2 px-3 py-2 text-xs font-semibold text-faint transition-colors hover:text-foreground"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" /> Voltar
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 4: Agenda (Dias e Horários) */}
+          {/* STEP 2: Agenda (Dias e Horários) */}
           {currentStepId === "agenda" && (
             <div className="space-y-4 sm:space-y-5">
               <div>
-                <h3 className="text-lg font-bold text-foreground sm:text-2xl">
+                <h3 tabIndex={-1} className="text-lg font-bold text-foreground focus:outline-none sm:text-2xl">
                   Qual dia e horário você prefere?
                 </h3>
                 <p className="mt-1 text-xs text-muted sm:text-sm">
@@ -812,6 +657,7 @@ export function BookingFunnel() {
                     return (
                       <button
                         key={d.iso}
+                        aria-pressed={isSelected}
                         type="button"
                         onClick={() => setLead((prev) => ({ ...prev, data: d.iso, horario: "" }))}
                         className={`flex min-h-[58px] min-w-[62px] sm:min-w-[72px] shrink-0 flex-col items-center justify-center rounded-control border px-2 sm:px-3 py-2 sm:py-2.5 transition-all ${
@@ -840,6 +686,7 @@ export function BookingFunnel() {
                       return (
                         <button
                           key={hr}
+                          aria-pressed={isSelected}
                           type="button"
                           onClick={() => setLead((prev) => ({ ...prev, horario: hr }))}
                           className={`min-h-[44px] flex items-center justify-center rounded-control border py-2 text-center text-xs sm:text-sm font-semibold transition-all ${
@@ -881,11 +728,11 @@ export function BookingFunnel() {
             </div>
           )}
 
-          {/* STEP 5: Contato */}
+          {/* STEP 3: Contato */}
           {currentStepId === "dados" && (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <h3 className="text-lg font-bold text-foreground sm:text-2xl">
+                <h3 tabIndex={-1} className="text-lg font-bold text-foreground focus:outline-none sm:text-2xl">
                   Para fechar, seus dados.
                 </h3>
                 <p className="mt-1 text-xs text-muted sm:text-sm">
@@ -899,6 +746,7 @@ export function BookingFunnel() {
                 </label>
                 <input
                   id={nameId}
+                  autoComplete="name"
                   type="text"
                   required
                   placeholder="Seu nome completo"
@@ -914,6 +762,7 @@ export function BookingFunnel() {
                 </label>
                 <input
                   id={emailId}
+                  autoComplete="email"
                   type="email"
                   required
                   placeholder="voce@suaagencia.com.br"
@@ -929,6 +778,7 @@ export function BookingFunnel() {
                 </label>
                 <input
                   id={phoneId}
+                  autoComplete="tel-national"
                   type="tel"
                   required
                   placeholder="(11) 99999-9999"
@@ -943,6 +793,7 @@ export function BookingFunnel() {
                   <input
                     id={consentId}
                     type="checkbox"
+                    required
                     checked={lead.consent}
                     onChange={(e) => setLead((prev) => ({ ...prev, consent: e.target.checked }))}
                     className="mt-0.5 h-4 w-4 shrink-0 rounded border-border-strong/30 bg-surface-raised text-gold focus:ring-0"
@@ -966,13 +817,13 @@ export function BookingFunnel() {
                   disabled={isSubmitting}
                   className="site-button site-button-primary min-h-[48px] flex-1 sm:flex-initial !py-3 !px-5 sm:!px-6 !text-xs sm:!text-sm"
                 >
-                  {isSubmitting ? "Preparando..." : "Solicitar demonstração"}
+                  {isSubmitting ? "Preparando..." : "Continuar no WhatsApp"}
                 </button>
               </div>
             </form>
           )}
 
-          {/* STEP 6: Sucesso */}
+          {/* Resumo da solicitação */}
           {currentStepId === "sucesso" && (
             <div className="space-y-5 text-left">
               <div className="flex h-12 w-12 items-center justify-center rounded-card bg-success-subtle text-success border border-success/30">
@@ -980,7 +831,7 @@ export function BookingFunnel() {
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-foreground sm:text-2xl">
+                <h3 tabIndex={-1} className="text-lg font-bold text-foreground focus:outline-none sm:text-2xl">
                   Envie sua solicitação no WhatsApp
                 </h3>
                 <p className="mt-1 text-xs text-muted sm:text-sm">
@@ -993,11 +844,11 @@ export function BookingFunnel() {
                 <p>Dia e horário: <b className="text-gold">{eventDetails?.humanDateStr} às {lead.horario}</b> (Brasília)</p>
                 <p>Duração: 45 minutos, por videochamada</p>
                 <p>Perfil da agência: {lead.perfil}</p>
-                <p>Tráfego pago: {lead.trafego}</p>
               </div>
 
               <a
                 href={whatsappUrl}
+                onClick={() => track("whatsapp_click", "resumo")}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="site-button site-button-primary min-h-[48px] w-full text-center"
@@ -1005,6 +856,16 @@ export function BookingFunnel() {
                 Abrir WhatsApp
               </a>
 
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSuccess(false);
+                  setIcsDownloadUrl(null);
+                }}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-gold hover:underline"
+              >
+                <ArrowLeft aria-hidden="true" className="size-4" /> Editar solicitação
+              </button>
               <div className="flex flex-col sm:flex-row gap-3 pt-2 text-xs">
                 {icsDownloadUrl && (
                   <a
