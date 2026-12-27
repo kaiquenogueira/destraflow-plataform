@@ -1,3 +1,4 @@
+import { instagram } from "@/lib/site";
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 
@@ -6,6 +7,7 @@ const navigation = [
   { href: "/#entregas", label: "Recursos" },
   { href: "/#como", label: "Implantação" },
   { href: "/#equipe", label: "Equipe" },
+  { href: "/#guias", label: "Guias para agências" },
   { href: "/#faq", label: "Dúvidas" },
 ];
 
@@ -54,7 +56,8 @@ export function Footer() {
             <ul className="mt-4 space-y-2.5 text-sm text-muted">
               <li><a href="mailto:contato@destraflow.com.br" className="hover:text-foreground">contato@destraflow.com.br</a></li>
               <li><a href="mailto:privacidade@destraflow.com.br" className="hover:text-foreground">privacidade@destraflow.com.br</a></li>
-              <li>Atendimento: Seg à Sex das 14h às 20h (horário de Brasília).</li>
+              <li><a href={instagram} className="inline-flex min-h-11 items-center text-gold hover:underline">Instagram @destraflow</a></li>
+              <li>Segunda a sexta, das 14h às 20h (horário de Brasília).</li>
             </ul>
             <Link href="/#agendar" className="mt-5 inline-flex min-h-11 items-center text-sm text-gold underline decoration-signature underline-offset-4">
               Agendar demonstração

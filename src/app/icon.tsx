@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { lightPalette, symbolPath, symbolViewBox } from "@destraflow/brand";
 
-export const size = { width: 64, height: 64 };
+export const size = { width: 512, height: 512 };
 export const contentType = "image/png";
 
 export default function Icon() {
@@ -16,7 +16,7 @@ export default function Icon() {
         background: lightPalette.background,
       }}
     >
-      <svg width="52" height="52" viewBox={symbolViewBox}>
+      <svg width="416" height="416" viewBox={symbolViewBox}>
         <path d={symbolPath} fill={lightPalette.text} fillRule="evenodd" />
       </svg>
     </div>,

@@ -10,6 +10,7 @@ const links = [
   { href: "/#solucao", label: "O CRM" },
   { href: "/#entregas", label: "Recursos" },
   { href: "/#como", label: "Implantação" },
+  { href: "/#guias", label: "Guias" },
   { href: "/#faq", label: "Dúvidas" },
 ];
 
@@ -42,7 +43,7 @@ export function Header() {
   }, [isOpen]);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/95 backdrop-blur-xl">
+    <header data-theme="dark" className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/95 backdrop-blur-xl">
       <div className="site-container flex min-h-[4.5rem] items-center justify-between gap-2 sm:gap-6">
         <Link href="/" onClick={() => setIsOpen(false)} className="flex min-h-11 items-center text-foreground" aria-label={`${platformBrand.name} — início`}>
           <BrandMark className="max-sm:gap-1.5 max-sm:[&_span]:text-sm max-sm:[&_svg]:size-6" />

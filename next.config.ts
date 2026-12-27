@@ -5,6 +5,7 @@ const siteHost = new URL(platformBrand.siteUrl).host;
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@destraflow/brand"],
+  devIndicators: false,
 
   async redirects() {
     return [

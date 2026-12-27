@@ -1,9 +1,13 @@
 import { ImageResponse } from "next/og";
 import { lightPalette, platformBrand, symbolPath, symbolViewBox } from "@destraflow/brand";
+import { guides, headline } from "@/lib/site";
 
 export const runtime = "nodejs";
 
-export function GET() {
+export function GET(request: Request) {
+  const page = new URL(request.url).searchParams.get("pagina");
+  const guide = guides.find((item) => item.id === page);
+  const title = guide?.label ?? (page === "empresa" ? platformBrand.name : headline);
   return new ImageResponse(
     <div
       style={{
@@ -22,14 +26,35 @@ export function GET() {
         </svg>
         <span style={{ fontSize: 28, fontWeight: 600 }}>{platformBrand.name}</span>
       </div>
-      <div style={{ display: "flex", width: 70, height: 4, marginTop: 56, background: lightPalette.brandSignature }} />
-      <div style={{ display: "flex", maxWidth: 960, marginTop: 34, fontSize: 66, fontWeight: 400, lineHeight: 1.08, letterSpacing: -3 }}>
-        Do WhatsApp ao briefing de cotação.
+      <div
+        style={{ display: "flex", width: 70, height: 4, marginTop: 56, background: lightPalette.brandSignature }}
+      />
+      <div
+        style={{
+          display: "flex",
+          maxWidth: 960,
+          marginTop: 34,
+          fontSize: 66,
+          fontWeight: 400,
+          lineHeight: 1.08,
+          letterSpacing: -3,
+        }}
+      >
+        {title}
       </div>
       <div style={{ display: "flex", maxWidth: 860, marginTop: 32, fontSize: 24, color: lightPalette.textMuted }}>
-        CRM com IA para agências de viagens que vendem Orlando.
+        {guide?.subtitle ?? "CRM com IA para agências de viagens que vendem Orlando."}
       </div>
-      <div style={{ display: "flex", marginTop: "auto", borderTop: `1px solid ${lightPalette.border}`, paddingTop: 18, fontSize: 18, color: lightPalette.brandGold }}>
+      <div
+        style={{
+          display: "flex",
+          marginTop: "auto",
+          borderTop: `1px solid ${lightPalette.border}`,
+          paddingTop: 18,
+          fontSize: 18,
+          color: lightPalette.brandGold,
+        }}
+      >
         {new URL(platformBrand.siteUrl).host}
       </div>
     </div>,

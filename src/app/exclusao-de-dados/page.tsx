@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { LegalPage, H2, H3, P, Ul } from "@/components/legal-page";
 
-export const metadata: Metadata = {
-  title: "Exclusão de Dados — Destraflow Tech",
-  description: "Como solicitar a exclusão dos seus dados na plataforma Destraflow.",
-  alternates: { canonical: "/exclusao-de-dados" },
-};
+export const metadata = pageMetadata(
+  "/exclusao-de-dados",
+  "Exclusão de Dados — Destraflow Tech",
+  "Como solicitar a exclusão dos seus dados na plataforma Destraflow.",
+);
 
 export default function ExclusaoDeDadosPage() {
   return (

@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { LegalPage, H2, H3, P, Ul } from "@/components/legal-page";
 
-export const metadata: Metadata = {
-  title: "Política de Privacidade — Destraflow Tech",
-  description: "Política de Privacidade da Destraflow. Como tratamos seus dados e os dados dos seus clientes.",
-  alternates: { canonical: "/politica-de-privacidade" },
-};
+export const metadata = pageMetadata(
+  "/politica-de-privacidade",
+  "Política de Privacidade — Destraflow Tech",
+  "Política de Privacidade da Destraflow. Como tratamos seus dados e os dados dos seus clientes.",
+);
 
 export default function PoliticaDePrivacidadePage() {
   return (

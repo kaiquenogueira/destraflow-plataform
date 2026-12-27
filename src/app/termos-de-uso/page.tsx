@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { LegalPage, H2, P, Ul } from "@/components/legal-page";
 
-export const metadata: Metadata = {
-  title: "Termos de Uso — Destraflow Tech",
-  description: "Termos de Uso da plataforma Destraflow.",
-  alternates: { canonical: "/termos-de-uso" },
-};
+export const metadata = pageMetadata(
+  "/termos-de-uso",
+  "Termos de Uso — Destraflow Tech",
+  "Termos de Uso da plataforma Destraflow.",
+);
 
 export default function TermosDeUsoPage() {
   return (
